@@ -24,29 +24,15 @@ const seatLockSchema = new mongoose.Schema(
     },
     classCode: {
       type: String,
-      required: true
+      required: true,
+      uppercase: true,
+      trim: true
     },
     seat: {
       type: String,
-      required: true
-    },
-    fromStation: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Station",
-      required: true
-    },
-    toStation: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Station",
-      required: true
-    },
-    fromIndex: {
-      type: Number,
-      required: true
-    },
-    toIndex: {
-      type: Number,
-      required: true
+      required: true,
+      uppercase: true,
+      trim: true
     },
     status: {
       type: String,
@@ -63,6 +49,6 @@ const seatLockSchema = new mongoose.Schema(
 
 seatLockSchema.index({ schedule: 1, classCode: 1, seat: 1 }, { unique: true });
 seatLockSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-seatLockSchema.index({ user: 1 });
+seatLockSchema.index({ user: 1, status: 1, expiresAt: 1 });
 
 export const SeatLock = mongoose.model("SeatLock", seatLockSchema);

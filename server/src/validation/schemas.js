@@ -193,6 +193,38 @@ export const idParamsSchema = z.object({
   id: objectId
 });
 
+const classCode = z
+  .string()
+  .trim()
+  .min(2, "Class code is too short")
+  .max(8)
+  .transform((value) => value.toUpperCase());
+
+const seatNumber = z
+  .string()
+  .trim()
+  .min(1)
+  .max(10)
+  .transform((value) => value.toUpperCase());
+
+export const seatMapQuerySchema = z.object({
+  classCode
+});
+
+export const seatLockRequestSchema = z
+  .object({
+    scheduleId: objectId,
+    classCode,
+    seats: z
+      .array(seatNumber)
+      .min(1, "Select at least one seat")
+      .max(6, "You can hold up to six seats")
+  })
+  .refine((value) => new Set(value.seats).size === value.seats.length, {
+    message: "Seat selections must be unique",
+    path: ["seats"]
+  });
+
 export const lockSchema = z
   .object({
     scheduleId: objectId,

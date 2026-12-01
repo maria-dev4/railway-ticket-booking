@@ -6,6 +6,10 @@ import { env } from "./config/env.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import { stationRouter, trainRouter } from "./routes/catalogRoutes.js";
+import {
+  scheduleSeatRouter,
+  seatLockRouter
+} from "./routes/seatRoutes.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 
 const app = express();
@@ -39,6 +43,8 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/stations", stationRouter);
 app.use("/api/trains", trainRouter);
+app.use("/api/schedules", scheduleSeatRouter);
+app.use("/api/seat-locks", seatLockRouter);
 app.use("/api/admin", adminRoutes);
 
 app.use(notFound);

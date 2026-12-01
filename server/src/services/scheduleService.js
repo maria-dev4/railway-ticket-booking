@@ -55,14 +55,14 @@ export async function loadInventory(scheduleIds) {
   const ids = Array.isArray(scheduleIds) ? scheduleIds : [scheduleIds];
   const [bookings, locks] = await Promise.all([
     Booking.find({ schedule: { $in: ids }, status: "confirmed" })
-      .select("schedule classCode seats fromIndex toIndex")
+      .select("schedule classCode seats")
       .lean(),
     SeatLock.find({
       schedule: { $in: ids },
       status: { $in: ["active", "processing"] },
       expiresAt: { $gt: new Date() }
     })
-      .select("schedule classCode seat fromIndex toIndex expiresAt")
+      .select("schedule classCode seat expiresAt")
       .lean()
   ]);
 
@@ -81,8 +81,6 @@ export function buildClasses(
     const seats = seatAvailability(
       travelClass,
       schedule._id,
-      journey.fromIndex,
-      journey.toIndex,
       inventory.bookings,
       inventory.locks,
       now

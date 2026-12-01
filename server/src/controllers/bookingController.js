@@ -145,8 +145,6 @@ export const createLock = asyncHandler(async (req, res) => {
   const currentSeats = seatAvailability(
     travelClass,
     schedule._id,
-    journey.fromIndex,
-    journey.toIndex,
     inventory.bookings,
     inventory.locks
   );

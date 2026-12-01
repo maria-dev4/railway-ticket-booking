@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { connectDatabase } from "../config/db.js";
 import { Route } from "../models/Route.js";
 import { Schedule } from "../models/Schedule.js";
+import { SeatLock } from "../models/SeatLock.js";
 import { Station } from "../models/Station.js";
 import { Train } from "../models/Train.js";
 import { User } from "../models/User.js";
@@ -28,11 +29,14 @@ async function seed() {
   await connectDatabase();
 
   await Promise.all([
+    SeatLock.deleteMany({}),
     Schedule.deleteMany({}),
     Route.deleteMany({}),
     Train.deleteMany({}),
     Station.deleteMany({})
   ]);
+
+  await SeatLock.syncIndexes();
 
   const stationRows = [
     ["Dhaka Kamalapur", "DHKA", "Dhaka"],

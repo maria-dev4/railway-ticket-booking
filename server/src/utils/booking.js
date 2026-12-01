@@ -1,12 +1,8 @@
-import { Booking } from "../models/Booking.js";
-import { SeatLock } from "../models/SeatLock.js";
-import { generateSeatLabels, isIntervalOverlap } from "./seat.js";
+import { generateSeatLabels } from "./seat.js";
 
 export function seatAvailability(
   trainClass,
   scheduleId,
-  fromIndex,
-  toIndex,
   bookings,
   locks,
   now = new Date()
@@ -17,8 +13,7 @@ export function seatAvailability(
   for (const booking of bookings) {
     if (
       booking.schedule.toString() === scheduleId.toString() &&
-      booking.classCode === trainClass.code &&
-      isIntervalOverlap(fromIndex, toIndex, booking.fromIndex, booking.toIndex)
+      booking.classCode === trainClass.code
     ) {
       booking.seats.forEach((seat) => bookedSeats.add(seat));
     }
@@ -26,9 +21,9 @@ export function seatAvailability(
 
   for (const lock of locks) {
     if (
+      lock.schedule.toString() === scheduleId.toString() &&
       lock.classCode === trainClass.code &&
-      lock.expiresAt > now &&
-      lock.schedule.toString() === scheduleId.toString()
+      lock.expiresAt > now
     ) {
       lockedSeats.add(lock.seat);
     }
@@ -45,17 +40,4 @@ export function seatAvailability(
 
     return { number, status };
   });
-}
-
-export async function getScheduleInventory(scheduleId) {
-  const [bookings, locks] = await Promise.all([
-    Booking.find({ schedule: scheduleId, status: "confirmed" }).lean(),
-    SeatLock.find({
-      schedule: scheduleId,
-      status: { $in: ["active", "processing"] },
-      expiresAt: { $gt: new Date() }
-    }).lean()
-  ]);
-
-  return { bookings, locks };
 }
