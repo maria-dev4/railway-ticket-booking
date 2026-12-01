@@ -225,38 +225,6 @@ export const seatLockRequestSchema = z
     path: ["seats"]
   });
 
-export const lockSchema = z
-  .object({
-    scheduleId: objectId,
-    classCode: z
-      .string()
-      .trim()
-      .min(2)
-      .max(8)
-      .transform((value) => value.toUpperCase()),
-    fromStationId: objectId,
-    toStationId: objectId,
-    seats: z
-      .array(
-        z
-          .string()
-          .trim()
-          .min(1)
-          .max(10)
-          .transform((value) => value.toUpperCase())
-      )
-      .min(1, "Select at least one seat")
-      .max(6, "You can book up to six seats")
-  })
-  .refine((value) => value.fromStationId !== value.toStationId, {
-    message: "Departure and arrival stations must be different",
-    path: ["toStationId"]
-  })
-  .refine((value) => new Set(value.seats).size === value.seats.length, {
-    message: "Seat selections must be unique",
-    path: ["seats"]
-  });
-
 export const confirmBookingSchema = z.object({
   lockGroup: objectId,
   contactPhone: phone,
@@ -286,8 +254,12 @@ export const confirmBookingSchema = z.object({
     )
 });
 
-export const lockGroupParamsSchema = z.object({
-  lockGroup: objectId
+export const pnrParamsSchema = z.object({
+  pnr: z
+    .string()
+    .trim()
+    .regex(/^BR[A-Z0-9]{6}$/i, "Use a valid PNR")
+    .transform((value) => value.toUpperCase())
 });
 
 export const adminBookingQuerySchema = z.object({

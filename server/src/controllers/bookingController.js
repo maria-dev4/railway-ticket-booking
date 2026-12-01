@@ -1,217 +1,156 @@
-import mongoose from "mongoose";
 import { Booking } from "../models/Booking.js";
 import { SeatLock } from "../models/SeatLock.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { seatAvailability } from "../utils/booking.js";
 import { generatePnr, generateTransactionId } from "../utils/pnr.js";
-import { calculateFare, generateSeatLabels } from "../utils/seat.js";
+import { calculateFare } from "../utils/seat.js";
 import { isDepartureInFuture } from "../utils/time.js";
-import {
-  loadInventory,
-  loadSchedule,
-  resolveJourney
-} from "../services/scheduleService.js";
+import { loadSchedule } from "../services/scheduleService.js";
+
+const LOCK_STATUS = {
+  active: "active",
+  processing: "processing"
+};
 
 function seatSort(first, second) {
   return first.localeCompare(second, undefined, { numeric: true });
 }
 
-async function findOwnedLocks(lockGroup, userId) {
-  const now = new Date();
-  const locks = await SeatLock.find({
-    lockGroup,
-    user: userId,
-    status: "active",
-    expiresAt: { $gt: now }
-  }).sort({ seat: 1 });
+function sameScheduleAndClass(locks, first) {
+  return locks.every(
+    (lock) =>
+      lock.schedule.toString() === first.schedule.toString() &&
+      lock.classCode === first.classCode
+  );
+}
+
+async function findLockGroupForConfirmation(lockGroup, userId) {
+  const locks = await SeatLock.find({ lockGroup, user: userId }).sort({
+    seat: 1
+  });
 
   if (!locks.length) {
+    throw new AppError(
+      "This seat hold has expired or is no longer available. Please choose your seats again.",
+      410
+    );
+  }
+
+  const first = locks[0];
+
+  if (!sameScheduleAndClass(locks, first)) {
+    throw new AppError("This seat hold is invalid", 409);
+  }
+
+  if (locks.some((lock) => lock.status !== LOCK_STATUS.active)) {
+    throw new AppError("This seat hold is already being confirmed", 409);
+  }
+
+  const now = new Date();
+
+  if (locks.some((lock) => lock.expiresAt.getTime() <= now.getTime())) {
     throw new AppError(
       "This seat hold has expired. Please choose your seats again.",
       410
     );
   }
 
-  const first = locks[0];
-  const consistent = locks.every(
-    (lock) =>
-      lock.schedule.toString() === first.schedule.toString() &&
-      lock.classCode === first.classCode &&
-      lock.fromIndex === first.fromIndex &&
-      lock.toIndex === first.toIndex
-  );
-
-  if (!consistent) {
-    throw new AppError("The seat hold is invalid", 409);
-  }
-
   return locks;
 }
 
-async function buildLockResponse(locks) {
-  const first = locks[0];
-  const schedule = await loadSchedule(first.schedule);
-  const journey = resolveJourney(
-    schedule.route,
-    first.fromStation,
-    first.toStation
-  );
-  const travelClass = schedule.train.classes.find(
-    (item) => item.code === first.classCode
-  );
-
-  if (!travelClass) {
-    throw new AppError("The selected class is no longer available", 409);
-  }
-
-  const fare = calculateFare(
-    travelClass.baseFare,
-    schedule.route,
-    journey.fromIndex,
-    journey.toIndex
-  );
-  const seats = locks.map((lock) => lock.seat).sort(seatSort);
-
-  return {
-    lockGroup: first.lockGroup,
-    expiresAt: first.expiresAt,
-    scheduleId: schedule._id,
-    date: schedule.date,
-    train: {
-      id: schedule.train._id,
-      name: schedule.train.name,
-      number: schedule.train.number,
-      type: schedule.train.type
-    },
-    routeName: schedule.route.name,
-    from: {
-      id: first.fromStation,
-      name: journey.fromStop.station.name,
-      code: journey.fromStop.station.code
-    },
-    to: {
-      id: first.toStation,
-      name: journey.toStop.station.name,
-      code: journey.toStop.station.code
-    },
-    departureTime: journey.departureTime,
-    arrivalTime: journey.arrivalTime,
-    duration: journey.duration,
-    class: {
-      code: travelClass.code,
-      name: travelClass.name,
-      coach: travelClass.coach
-    },
-    seats,
-    farePerSeat: fare,
-    totalFare: fare * seats.length
-  };
-}
-
-export const createLock = asyncHandler(async (req, res) => {
-  const { scheduleId, classCode, fromStationId, toStationId, seats } = req.body;
-
-  await SeatLock.deleteMany({ expiresAt: { $lte: new Date() } });
-
-  const schedule = await loadSchedule(scheduleId);
-
-  if (schedule.status !== "active" || !schedule.train.isActive) {
-    throw new AppError("This train is not open for booking", 409);
-  }
-
-  const journey = resolveJourney(schedule.route, fromStationId, toStationId);
-
-  if (!isDepartureInFuture(schedule.date, journey.departureTime)) {
-    throw new AppError("This train has already departed", 409);
-  }
-
-  const travelClass = schedule.train.classes.find(
-    (item) => item.code === classCode
-  );
-
-  if (!travelClass) {
-    throw new AppError("That travel class does not exist on this train", 404);
-  }
-
-  const validSeats = new Set(generateSeatLabels(travelClass));
-  const invalidSeats = seats.filter((seat) => !validSeats.has(seat));
-
-  if (invalidSeats.length) {
-    throw new AppError("One or more selected seats are invalid", 422);
-  }
-
-  const inventory = await loadInventory(schedule._id);
-  const currentSeats = seatAvailability(
-    travelClass,
-    schedule._id,
-    inventory.bookings,
-    inventory.locks
-  );
-  const statusBySeat = new Map(
-    currentSeats.map((seat) => [seat.number, seat.status])
-  );
-  const unavailableSeats = seats.filter(
-    (seat) => statusBySeat.get(seat) !== "available"
-  );
-
-  if (unavailableSeats.length) {
-    throw new AppError(
-      `${unavailableSeats.join(", ")} ${
-        unavailableSeats.length === 1 ? "is" : "are"
-      } no longer available`,
-      409,
-      { seats: unavailableSeats }
-    );
-  }
-
-  const lockGroup = new mongoose.Types.ObjectId();
-  const minutes = Number(process.env.SEAT_LOCK_MINUTES) || 10;
-  const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
-
-  const docs = seats.map((seat) => ({
-    lockGroup,
-    user: req.user._id,
-    schedule: schedule._id,
-    train: schedule.train._id,
-    classCode,
-    seat,
-    fromStation: fromStationId,
-    toStation: toStationId,
-    fromIndex: journey.fromIndex,
-    toIndex: journey.toIndex,
-    expiresAt
-  }));
+async function claimLocks(locks, userId) {
+  const claimed = [];
+  const now = new Date();
 
   try {
-    await SeatLock.insertMany(docs, { ordered: true });
-  } catch (error) {
-    await SeatLock.deleteMany({ lockGroup });
-    if (error.code === 11000) {
-      throw new AppError(
-        "Another passenger just selected one of these seats. Please choose again.",
-        409
+    for (const lock of locks) {
+      const claimedLock = await SeatLock.findOneAndUpdate(
+        {
+          _id: lock._id,
+          user: userId,
+          status: LOCK_STATUS.active,
+          expiresAt: { $gt: now }
+        },
+        { $set: { status: LOCK_STATUS.processing } },
+        { new: true }
       );
+
+      if (!claimedLock) {
+        throw new AppError(
+          "This seat hold is being confirmed or has expired. Please try again.",
+          409
+        );
+      }
+
+      claimed.push(claimedLock);
     }
+  } catch (error) {
+    await restoreClaimedLocks(claimed);
     throw error;
   }
 
-  const locks = await findOwnedLocks(lockGroup, req.user._id);
-  const data = await buildLockResponse(locks);
+  return claimed;
+}
 
-  res.status(201).json({ success: true, data });
-});
+async function restoreClaimedLocks(claimed) {
+  if (!claimed.length) {
+    return;
+  }
 
-export const getLock = asyncHandler(async (req, res) => {
-  const locks = await findOwnedLocks(req.params.lockGroup, req.user._id);
-  const data = await buildLockResponse(locks);
+  await SeatLock.updateMany(
+    {
+      _id: { $in: claimed.map((lock) => lock._id) },
+      status: LOCK_STATUS.processing
+    },
+    { $set: { status: LOCK_STATUS.active } }
+  );
+}
 
-  res.json({ success: true, data });
-});
+async function deleteClaimedLocks(claimed) {
+  if (!claimed.length) {
+    return;
+  }
+
+  await SeatLock.deleteMany({
+    _id: { $in: claimed.map((lock) => lock._id) }
+  });
+}
+
+async function createBookingRecord(payload) {
+  let lastError = null;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await Booking.create({
+        ...payload,
+        pnr: generatePnr()
+      });
+    } catch (error) {
+      if (error.code === 11000 && error.keyPattern?.pnr) {
+        lastError = error;
+        continue;
+      }
+
+      if (error.code === 11000) {
+        throw new AppError(
+          "One of these seats was just booked by another passenger",
+          409
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  throw lastError;
+}
 
 export const confirmBooking = asyncHandler(async (req, res) => {
   const { lockGroup, contactPhone, paymentMethod, passengers } = req.body;
-  const locks = await findOwnedLocks(lockGroup, req.user._id);
+  const locks = await findLockGroupForConfirmation(
+    lockGroup,
+    req.user._id
+  );
   const first = locks[0];
 
   if (locks.length !== passengers.length) {
@@ -232,17 +171,19 @@ export const confirmBooking = asyncHandler(async (req, res) => {
 
   const schedule = await loadSchedule(first.schedule);
 
-  if (schedule.status !== "active" || !schedule.train.isActive) {
+  if (
+    schedule.status !== "active" ||
+    !schedule.route.isActive ||
+    !schedule.train.isActive
+  ) {
     throw new AppError("This train is not open for booking", 409);
   }
 
-  const journey = resolveJourney(
-    schedule.route,
-    first.fromStation,
-    first.toStation
-  );
+  const stops = schedule.route.stops;
+  const fromStop = stops[0];
+  const toStop = stops.at(-1);
 
-  if (!isDepartureInFuture(schedule.date, journey.departureTime)) {
+  if (!isDepartureInFuture(schedule.date, fromStop.departureTime)) {
     throw new AppError("This train has already departed", 409);
   }
 
@@ -254,97 +195,87 @@ export const confirmBooking = asyncHandler(async (req, res) => {
     throw new AppError("The selected class is no longer available", 409);
   }
 
-  const conflictingBookings = await Booking.find({
+  const claimed = await claimLocks(locks, req.user._id);
+  const existingBooking = await Booking.exists({
     schedule: schedule._id,
-    classCode: first.classCode,
+    classCode: travelClass.code,
     status: "confirmed",
-    fromIndex: { $lt: journey.toIndex },
-    toIndex: { $gt: journey.fromIndex },
     seats: { $in: heldSeats }
-  }).lean();
+  });
 
-  const conflictingSeat = conflictingBookings.flatMap((booking) => booking.seats);
-
-  if (conflictingSeat.length) {
+  if (existingBooking) {
+    await deleteClaimedLocks(claimed);
     throw new AppError(
       "One of these seats was just booked by another passenger",
       409
     );
   }
 
-  const claim = await SeatLock.updateMany(
-    {
-      _id: { $in: locks.map((lock) => lock._id) },
-      status: "active",
-      expiresAt: { $gt: new Date() }
-    },
-    { $set: { status: "processing" } }
-  );
-
-  if (claim.modifiedCount !== locks.length) {
-    throw new AppError("This seat hold is being processed or has expired", 409);
-  }
-
   const farePerSeat = calculateFare(
     travelClass.baseFare,
     schedule.route,
-    journey.fromIndex,
-    journey.toIndex
+    0,
+    stops.length - 1
   );
+  const subtotal = farePerSeat * heldSeats.length;
+  const serviceCharge = 0;
+  const paidAt = new Date();
 
   let booking;
 
   try {
-    let pnr = generatePnr();
-
-    while (await Booking.exists({ pnr })) {
-      pnr = generatePnr();
-    }
-
-    booking = await Booking.create({
-      pnr,
+    booking = await createBookingRecord({
       user: req.user._id,
       schedule: schedule._id,
       train: schedule.train._id,
       trainName: schedule.train.name,
       trainNumber: schedule.train.number,
+      trainType: schedule.train.type,
       routeName: schedule.route.name,
-      fromStation: first.fromStation,
-      toStation: first.toStation,
-      fromStationName: journey.fromStop.station.name,
-      toStationName: journey.toStop.station.name,
-      fromStationCode: journey.fromStop.station.code,
-      toStationCode: journey.toStop.station.code,
-      fromIndex: journey.fromIndex,
-      toIndex: journey.toIndex,
+      fromStation: fromStop.station._id,
+      toStation: toStop.station._id,
+      fromStationName: fromStop.station.name,
+      toStationName: toStop.station.name,
+      fromStationCode: fromStop.station.code,
+      toStationCode: toStop.station.code,
       date: schedule.date,
-      departureTime: journey.departureTime,
-      arrivalTime: journey.arrivalTime,
+      departureTime: fromStop.departureTime,
+      arrivalTime: toStop.arrivalTime,
       classCode: travelClass.code,
       className: travelClass.name,
+      coach: travelClass.coach,
       seats: heldSeats,
-      passengers: passengers.sort((a, b) => seatSort(a.seat, b.seat)),
+      passengers: [...passengers].sort((firstPassenger, secondPassenger) =>
+        seatSort(firstPassenger.seat, secondPassenger.seat)
+      ),
       contactPhone,
-      farePerSeat,
-      totalFare: farePerSeat * heldSeats.length,
+      fare: {
+        perSeat: farePerSeat,
+        seatCount: heldSeats.length,
+        subtotal,
+        serviceCharge,
+        total: subtotal + serviceCharge,
+        currency: "BDT"
+      },
       payment: {
         method: paymentMethod,
         transactionId: generateTransactionId(),
-        status: "paid"
+        status: "paid",
+        paidAt
       },
       status: "confirmed"
     });
   } catch (error) {
-    await SeatLock.updateMany(
-      { _id: { $in: locks.map((lock) => lock._id) } },
-      { $set: { status: "active" } }
-    );
+    if (error.statusCode === 409) {
+      await deleteClaimedLocks(claimed);
+    } else {
+      await restoreClaimedLocks(claimed);
+    }
+
     throw error;
   }
 
-  await SeatLock.deleteMany({
-    _id: { $in: locks.map((lock) => lock._id) }
-  });
+  await deleteClaimedLocks(claimed);
 
   res.status(201).json({
     success: true,
@@ -363,12 +294,15 @@ export const myBookings = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: { bookings }
+    data: {
+      count: bookings.length,
+      bookings
+    }
   });
 });
 
-export const getBooking = asyncHandler(async (req, res) => {
-  const booking = await Booking.findById(req.params.id).populate(
+export const getBookingByPnr = asyncHandler(async (req, res) => {
+  const booking = await Booking.findOne({ pnr: req.params.pnr }).populate(
     "user",
     "name email"
   );
@@ -377,28 +311,40 @@ export const getBooking = asyncHandler(async (req, res) => {
     throw new AppError("Booking not found", 404);
   }
 
-  const isOwner = booking.user?._id.toString() === req.user._id.toString();
+  const ownerId = booking.user?._id ?? booking.user;
+  const isOwner = ownerId?.toString() === req.user._id.toString();
   const isAdmin = req.user.role === "admin";
 
   if (!isOwner && !isAdmin) {
-    throw new AppError("You do not have access to this booking", 403);
+    throw new AppError("You do not have access to this ticket", 403);
   }
 
-  res.json({ success: true, data: { booking } });
+  res.json({
+    success: true,
+    data: { booking }
+  });
 });
 
 export const cancelBooking = asyncHandler(async (req, res) => {
-  const booking = await Booking.findById(req.params.id);
+  const booking = await Booking.findOne({
+    _id: req.params.id,
+    user: req.user._id,
+    status: "confirmed"
+  });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
-  }
+    const existing = await Booking.findById(req.params.id)
+      .select("user status")
+      .lean();
 
-  if (booking.user.toString() !== req.user._id.toString()) {
-    throw new AppError("You do not have access to this booking", 403);
-  }
+    if (!existing) {
+      throw new AppError("Booking not found", 404);
+    }
 
-  if (booking.status === "cancelled") {
+    if (existing.user.toString() !== req.user._id.toString()) {
+      throw new AppError("You do not have access to this booking", 403);
+    }
+
     throw new AppError("This booking has already been cancelled", 409);
   }
 
@@ -406,13 +352,26 @@ export const cancelBooking = asyncHandler(async (req, res) => {
     throw new AppError("Tickets cannot be cancelled after departure", 409);
   }
 
-  booking.status = "cancelled";
-  booking.cancelledAt = new Date();
-  booking.payment.status = "refunded";
-  await booking.save();
+  const cancelledAt = new Date();
+  const cancelled = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: "confirmed" },
+    {
+      $set: {
+        status: "cancelled",
+        cancelledAt,
+        "payment.status": "refunded",
+        "payment.refundedAt": cancelledAt
+      }
+    },
+    { new: true }
+  );
+
+  if (!cancelled) {
+    throw new AppError("This booking has already been cancelled", 409);
+  }
 
   res.json({
     success: true,
-    data: { booking }
+    data: { booking: cancelled }
   });
 });

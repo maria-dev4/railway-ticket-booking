@@ -15,8 +15,70 @@ const passengerSchema = new mongoose.Schema(
     },
     seat: {
       type: String,
-      required: true
+      required: true,
+      uppercase: true,
+      trim: true
     }
+  },
+  { _id: false }
+);
+
+const fareSchema = new mongoose.Schema(
+  {
+    perSeat: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    seatCount: {
+      type: Number,
+      required: true,
+      min: 1
+    },
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    serviceCharge: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    total: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    currency: {
+      type: String,
+      default: "BDT"
+    }
+  },
+  { _id: false }
+);
+
+const paymentSchema = new mongoose.Schema(
+  {
+    method: {
+      type: String,
+      enum: ["card", "bkash", "nagad"],
+      required: true
+    },
+    transactionId: {
+      type: String,
+      required: true
+    },
+    status: {
+      type: String,
+      enum: ["paid", "refunded"],
+      default: "paid"
+    },
+    paidAt: {
+      type: Date,
+      required: true
+    },
+    refundedAt: Date
   },
   { _id: false }
 );
@@ -26,7 +88,9 @@ const bookingSchema = new mongoose.Schema(
     pnr: {
       type: String,
       required: true,
-      unique: true
+      unique: true,
+      uppercase: true,
+      trim: true
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
@@ -48,6 +112,10 @@ const bookingSchema = new mongoose.Schema(
       required: true
     },
     trainNumber: {
+      type: String,
+      required: true
+    },
+    trainType: {
       type: String,
       required: true
     },
@@ -81,14 +149,6 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: true
     },
-    fromIndex: {
-      type: Number,
-      required: true
-    },
-    toIndex: {
-      type: Number,
-      required: true
-    },
     date: {
       type: String,
       required: true
@@ -103,11 +163,19 @@ const bookingSchema = new mongoose.Schema(
     },
     classCode: {
       type: String,
-      required: true
+      required: true,
+      uppercase: true,
+      trim: true
     },
     className: {
       type: String,
       required: true
+    },
+    coach: {
+      type: String,
+      required: true,
+      uppercase: true,
+      trim: true
     },
     seats: {
       type: [String],
@@ -121,29 +189,13 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: true
     },
-    farePerSeat: {
-      type: Number,
-      required: true
-    },
-    totalFare: {
-      type: Number,
+    fare: {
+      type: fareSchema,
       required: true
     },
     payment: {
-      method: {
-        type: String,
-        enum: ["card", "bkash", "nagad"],
-        required: true
-      },
-      transactionId: {
-        type: String,
-        required: true
-      },
-      status: {
-        type: String,
-        enum: ["paid", "refunded"],
-        default: "paid"
-      }
+      type: paymentSchema,
+      required: true
     },
     status: {
       type: String,
@@ -157,6 +209,10 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ user: 1, createdAt: -1 });
 bookingSchema.index({ schedule: 1, status: 1 });
+bookingSchema.index(
+  { schedule: 1, classCode: 1, seats: 1 },
+  { unique: true, partialFilterExpression: { status: "confirmed" } }
+);
 bookingSchema.index({ createdAt: -1 });
 
 export const Booking = mongoose.model("Booking", bookingSchema);

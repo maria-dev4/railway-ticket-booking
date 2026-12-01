@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { connectDatabase } from "../config/db.js";
+import { Booking } from "../models/Booking.js";
 import { Route } from "../models/Route.js";
 import { Schedule } from "../models/Schedule.js";
 import { SeatLock } from "../models/SeatLock.js";
@@ -29,6 +30,7 @@ async function seed() {
   await connectDatabase();
 
   await Promise.all([
+    Booking.deleteMany({}),
     SeatLock.deleteMany({}),
     Schedule.deleteMany({}),
     Route.deleteMany({}),
@@ -36,7 +38,7 @@ async function seed() {
     Station.deleteMany({})
   ]);
 
-  await SeatLock.syncIndexes();
+  await Promise.all([SeatLock.syncIndexes(), Booking.syncIndexes()]);
 
   const stationRows = [
     ["Dhaka Kamalapur", "DHKA", "Dhaka"],

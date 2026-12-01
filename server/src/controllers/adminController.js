@@ -49,7 +49,7 @@ export const stats = asyncHandler(async (req, res) => {
     Schedule.countDocuments({ date: { $gte: today }, status: "active" }),
     Booking.aggregate([
       { $match: { status: "confirmed" } },
-      { $group: { _id: null, total: { $sum: "$totalFare" } } }
+      { $group: { _id: null, total: { $sum: "$fare.total" } } }
     ]),
     Booking.find()
       .sort({ createdAt: -1 })
@@ -73,7 +73,7 @@ export const stats = asyncHandler(async (req, res) => {
             }
           },
           bookings: { $sum: 1 },
-          revenue: { $sum: "$totalFare" }
+          revenue: { $sum: "$fare.total" }
         }
       }
     ])
