@@ -116,3 +116,70 @@ export interface AuthResult {
   token: string;
   user: User;
 }
+
+export interface BookingPassenger {
+  name: string;
+  age: number;
+  seat: string;
+}
+
+export interface Fare {
+  perSeat: number;
+  seatCount: number;
+  subtotal: number;
+  serviceCharge: number;
+  total: number;
+  currency: string;
+}
+
+export interface Payment {
+  method: string;
+  transactionId: string;
+  status: string;
+  paidAt: string;
+  refundedAt?: string;
+}
+
+export interface Booking {
+  _id: string;
+  pnr: string;
+  trainName: string;
+  trainNumber: string;
+  trainType: string;
+  routeName: string;
+  fromStationCode: string;
+  toStationCode: string;
+  fromStationName: string;
+  toStationName: string;
+  date: string;
+  departureTime: string;
+  arrivalTime: string;
+  classCode: string;
+  className: string;
+  coach: string;
+  seats: string[];
+  passengers: BookingPassenger[];
+  contactPhone: string;
+  fare: Fare;
+  payment: Payment;
+  status: "confirmed" | "cancelled";
+  cancelledAt?: string;
+  createdAt: string;
+}
+
+export interface BookingConfirmResponse {
+  booking: Booking;
+}
+
+export interface MyBookingsResponse {
+  count: number;
+  bookings: Booking[];
+}
+
+export interface BookingPnrResponse {
+  booking: Booking;
+}
+
+export interface CancelBookingResponse {
+  booking: Booking;
+}

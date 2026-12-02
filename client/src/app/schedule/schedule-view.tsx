@@ -891,8 +891,14 @@ export default function ScheduleView() {
 
                   <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
                     <TicketIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    Checkout and ticketing come next. For now, your seats stay
-                    reserved for ten minutes.
+                    Your seats are on hold.{" "}
+                    <Link
+                      href={`/checkout?${query}`}
+                      className="font-semibold text-emerald-700 hover:underline"
+                    >
+                      Continue to checkout
+                    </Link>
+                    .
                   </p>
                 </>
               ) : (

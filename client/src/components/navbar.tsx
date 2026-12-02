@@ -72,6 +72,20 @@ export default function Navbar() {
               </Link>
             );
           })}
+
+          {user ? (
+            <Link
+              href="/bookings"
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-sm font-medium transition",
+                isActive(pathname, "/bookings")
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              )}
+            >
+              My bookings
+            </Link>
+          ) : null}
         </div>
 
         <div className="hidden items-center gap-3 lg:flex">
@@ -156,6 +170,21 @@ export default function Navbar() {
                 </Link>
               );
             })}
+
+            {user ? (
+              <Link
+                href="/bookings"
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "block rounded-lg px-3 py-2.5 text-sm font-medium",
+                  isActive(pathname, "/bookings")
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "text-slate-600 hover:bg-slate-100"
+                )}
+              >
+                My bookings
+              </Link>
+            ) : null}
           </div>
 
           <div className="mt-3 border-t border-slate-100 pt-3">

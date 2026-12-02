@@ -1,6 +1,10 @@
 import type {
   AuthResult,
+  BookingConfirmResponse,
+  CancelBookingResponse,
   LockSummary,
+  MyBookingsResponse,
+  BookingPnrResponse,
   SeatMapResponse,
   SearchResponse,
   Station,
@@ -220,5 +224,44 @@ export function releaseCurrentLock(): Promise<{
   return request<{ released: number; lockGroup: string }>(
     "/seat-locks/current",
     { method: "DELETE" }
+  );
+}
+
+export interface ConfirmBookingPayload {
+  lockGroup: string;
+  contactPhone: string;
+  paymentMethod: "card" | "bkash" | "nagad";
+  passengers: Array<{
+    name: string;
+    age: number;
+    seat: string;
+  }>;
+}
+
+export function confirmBooking(
+  payload: ConfirmBookingPayload
+): Promise<BookingConfirmResponse> {
+  return request<BookingConfirmResponse>("/bookings/confirm", {
+    method: "POST",
+    body: payload
+  });
+}
+
+export function myBookings(status: "all" | "confirmed" | "cancelled"): Promise<
+  MyBookingsResponse
+> {
+  const params = new URLSearchParams({ status });
+
+  return request<MyBookingsResponse>(`/bookings/my?${params.toString()}`);
+}
+
+export function getBookingByPnr(pnr: string): Promise<BookingPnrResponse> {
+  return request<BookingPnrResponse>(`/bookings/pnr/${encodeURIComponent(pnr)}`);
+}
+
+export function cancelBooking(bookingId: string): Promise<CancelBookingResponse> {
+  return request<CancelBookingResponse>(
+    `/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    { method: "POST" }
   );
 }

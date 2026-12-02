@@ -43,11 +43,11 @@ export default function HomePage() {
   return (
     <>
       <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-800 text-white">
-        <div className="hero-grid absolute inset-0 opacity-60" />
+        <div className="hero-grid pointer-events-none absolute inset-0 z-0" />
         <div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
         <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-amber-300/15 blur-3xl" />
 
-        <div className="relative mx-auto max-w-6xl px-4 pb-32 pt-14 sm:px-6 sm:pb-36 sm:pt-20">
+        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-32 pt-14 sm:px-6 sm:pb-36 sm:pt-20">
           <div className="fade-up max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-50 backdrop-blur">
               <TrainIcon className="h-4 w-4" />

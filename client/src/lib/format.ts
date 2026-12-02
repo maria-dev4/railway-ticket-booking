@@ -93,3 +93,13 @@ export function initials(name: string): string {
 export function seatCoach(seat: string): string {
   return seat.split("-")[0] ?? "";
 }
+
+export function bookingStatusLabel(status: string): string {
+  return status === "cancelled" ? "Cancelled" : "Confirmed";
+}
+
+export function bookingStatusVariant(status: string): string {
+  return status === "cancelled"
+    ? "text-rose-600 border-rose-100 bg-rose-50"
+    : "text-emerald-600 border-emerald-100 bg-emerald-50";
+}
