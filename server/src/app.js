@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { ensureDatabase } from "./middleware/database.js";
 import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
@@ -43,7 +44,7 @@ if (env.NODE_ENV !== "test") {
 app.get("/api/health", (req, res) => {
   res.json({ success: true, data: { status: "ok" } });
 });
-
+app.use(ensureDatabase);
 app.use("/api/auth", authRoutes);
 app.use("/api/stations", stationRouter);
 app.use("/api/trains", trainRouter);

@@ -21,7 +21,11 @@ async function start() {
   process.on("SIGTERM", shutdown);
 }
 
-start().catch((error) => {
-  console.error("Failed to start server:", error.message);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((error) => {
+    console.error("Failed to start server:", error.message);
+    process.exit(1);
+  });
+}
+
+export default app;
