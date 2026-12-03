@@ -19,7 +19,8 @@ const envSchema = z.object({
   SEAT_LOCK_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
   ADMIN_NAME: z.string().trim().min(2).default("RailTix Admin"),
   ADMIN_EMAIL: z.string().trim().email().default("admin@railtix.com"),
-  ADMIN_PASSWORD: z.string().min(8).default("Admin@123")
+  ADMIN_PASSWORD: z.string().min(8).default("Admin@123"),
+  GOOGLE_CLIENT_ID: z.string().trim().optional()
 });
 
 const result = envSchema.safeParse(process.env);

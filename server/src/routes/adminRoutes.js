@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  adminCancelBooking,
   createRoute,
   createSchedule,
   createStation,
@@ -8,10 +9,12 @@ import {
   deleteSchedule,
   deleteStation,
   deleteTrain,
+  listBookings,
   listRoutes,
   listSchedules,
   listStations,
   listTrains,
+  stats,
   updateRoute,
   updateSchedule,
   updateStation,
@@ -20,6 +23,7 @@ import {
 import { protect, requireAdmin } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import {
+  adminBookingQuerySchema,
   idParamsSchema,
   routeSchema,
   scheduleSchema,
@@ -31,6 +35,14 @@ import {
 const router = Router();
 
 router.use(protect, requireAdmin);
+
+router.get("/stats", stats);
+router.get("/bookings", validate(adminBookingQuerySchema, "query"), listBookings);
+router.post(
+  "/bookings/:id/cancel",
+  validate(idParamsSchema, "params"),
+  adminCancelBooking
+);
 
 router.get("/trains", listTrains);
 router.post("/trains", validate(trainSchema), createTrain);

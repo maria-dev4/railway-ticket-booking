@@ -39,6 +39,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required")
 });
 
+export const googleAuthSchema = z.object({
+  credential: z.string().trim().min(1, "Google credential is required")
+});
+
 export const stationSchema = z.object({
   name: z.string().trim().min(2, "Station name is too short").max(80),
   code: z
