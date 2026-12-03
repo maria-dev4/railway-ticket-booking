@@ -108,8 +108,10 @@ async function downloadTicketPdf(booking: Booking): Promise<void> {
   doc.setFontSize(10);
   doc.setTextColor(...muted);
   doc.text(`${booking.trainType} train ${booking.trainNumber}`, margin, y + 22);
+  doc.setFontSize(9);
+  doc.text(booking.routeName, margin, y + 27);
 
-  y += 32;
+  y += 36;
   const gap = 8;
   const boxWidth = (contentWidth - gap) / 2;
   const boxHeight = 32;
@@ -470,6 +472,7 @@ export default function TicketView({ pnr }: TicketViewProps) {
               <p className="text-xs text-slate-300">
                 {booking.trainType} train {booking.trainNumber}
               </p>
+              <p className="text-xs text-slate-400">{booking.routeName}</p>
             </div>
           </div>
           <div className="text-right">
