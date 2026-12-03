@@ -194,6 +194,37 @@ export default function CheckoutView() {
       allValid = false;
     }
 
+    const nameProblem = nextPassengers.some(
+      (passenger) => passenger.nameError
+    );
+    const ageProblem = nextPassengers.some((passenger) => passenger.ageError);
+
+    if (nameProblem || ageProblem) {
+      if (nameProblem && ageProblem) {
+        toastError("Please fix the highlighted passenger details.");
+      } else if (nameProblem) {
+        toastError("Please enter the name of every passenger.");
+      } else {
+        toastError("Please enter a valid age for every passenger.");
+      }
+
+      const invalidIndex = nextPassengers.findIndex(
+        (passenger) => passenger.nameError || passenger.ageError
+      );
+
+      if (invalidIndex >= 0) {
+        const field = nextPassengers[invalidIndex].nameError ? "name" : "age";
+        const input = document.getElementById(
+          `passenger-${field}-${invalidIndex}`
+        );
+
+        if (input instanceof HTMLInputElement) {
+          input.focus({ preventScroll: true });
+          input.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    }
+
     if (!allValid) {
       setSubmitting(false);
       return;
